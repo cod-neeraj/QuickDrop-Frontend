@@ -1,0 +1,39 @@
+:root {
+  /* Brand Colors */
+  --color-primary:   #3674B5;
+  --color-secondary: #578FCA;
+
+  /* Backgrounds */
+  --color-bg-main:   #F5F0CD;
+  --color-bg-card:   #FFFFFF;
+
+  /* Accents */
+  --color-accent:    #FADA7A;
+
+  /* Text */
+  --color-text-primary:   #1A1A1A;
+  --color-text-secondary: #4A4A4A;
+  --color-text-inverse:   #FFFFFF;
+
+  /* Borders */
+  --color-border-light: #E0E0E0;
+  --color-border-dark:  #B0B0B0;
+}
+
+/* Tailwind semantic mapping */
+@layer base {
+  .bg-background { background-color: var(--color-bg-main); }
+  .bg-card { background-color: var(--color-bg-card); }
+
+  .bg-primary { background-color: var(--color-primary); }
+  .bg-secondary { background-color: var(--color-secondary); }
+  .bg-accent { background-color: var(--color-accent); }
+
+  .text-primary { color: var(--color-primary); }
+  .text-secondary { color: var(--color-secondary); }
+  .text-foreground { color: var(--color-text-primary); }
+  .text-text-soft { color: var(--color-text-secondary); }
+  .text-inverse { color: var(--color-text-inverse); }
+
+  .border-border { border-color: var(--color-border-light); }
+}

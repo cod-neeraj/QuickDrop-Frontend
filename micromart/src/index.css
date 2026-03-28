@@ -1,0 +1,124 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 45 11% 97%;
+    --foreground: 258 100% 25%;
+
+    --card: 45 11% 97%;
+    --card-foreground: 258 100% 25%;
+
+    --popover: 45 11% 97%;
+    --popover-foreground: 258 100% 25%;
+
+    --primary: 258 100% 25%;
+    --primary-foreground: 45 11% 97%;
+
+    --secondary: 258 20% 90%;
+    --secondary-foreground: 258 100% 25%;
+
+    --muted: 258 20% 95%;
+    --muted-foreground: 258 30% 40%;
+
+    --accent: 258 20% 90%;
+    --accent-foreground: 258 100% 25%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 45 11% 97%;
+
+    --border: 258 20% 85%;
+    --input: 258 20% 85%;
+    --ring: 258 100% 25%;
+
+    --radius: 0.75rem;
+
+    /* Cosmic theme colors */
+    --obsidian-purple: 258 100% 25%;
+    --cosmic-white: 45 11% 97%;
+    --indigo-pulse: 243 100% 62%;
+    --cosmic-glow: 258 100% 80%;
+  }
+
+  .dark {
+    --background: 258 50% 8%;
+    --foreground: 45 11% 97%;
+
+    --card: 258 50% 10%;
+    --card-foreground: 45 11% 97%;
+
+    --popover: 258 50% 10%;
+    --popover-foreground: 45 11% 97%;
+
+    --primary: 45 11% 97%;
+    --primary-foreground: 258 100% 25%;
+
+    --secondary: 258 30% 15%;
+    --secondary-foreground: 45 11% 97%;
+
+    --muted: 258 30% 15%;
+    --muted-foreground: 258 20% 65%;
+
+    --accent: 258 30% 15%;
+    --accent-foreground: 45 11% 97%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 45 11% 97%;
+
+    --border: 258 30% 20%;
+    --input: 258 30% 20%;
+    --ring: 243 100% 62%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    background: linear-gradient(135deg, hsl(var(--background)) 0%, hsl(258 20% 95%) 100%);
+  }
+}
+
+/* Cosmic effects */
+@layer utilities {
+  .cosmic-glow {
+    box-shadow: 0 0 20px hsl(var(--indigo-pulse) / 0.3), 0 0 40px hsl(var(--indigo-pulse) / 0.1);
+  }
+  
+  .pulse-ring {
+    position: relative;
+  }
+  
+  .pulse-ring::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: linear-gradient(45deg, hsl(var(--indigo-pulse)), transparent, hsl(var(--cosmic-glow)));
+    opacity: 0.5;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  
+  .cosmic-card {
+    background: linear-gradient(135deg, 
+      hsl(var(--card)) 0%, 
+      hsl(258 15% 96%) 50%, 
+      hsl(var(--card)) 100%);
+    border: 1px solid hsl(var(--border));
+    backdrop-filter: blur(10px);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.02); }
+}
