@@ -88,26 +88,48 @@ const Dashboard = () => {
     fetchActiveOrder(storedOrderId);
   }, []);
 
-const acceptOrder = async (order: LiveOrder) => {
-  try {
-    const res = await fetch(
-      `http://localhost:1234/deliveryBoy/order/acceptOrder/${order.orderId}`,
-      {
-        method: 'POST',
-        credentials: 'include',
-      }
-    );
+  const acceptOrder = async (order: LiveOrder) => {
+    try {
+      const res = await fetch(
+        `http://localhost:1234/deliveryBoy/order/acceptOrder/${order.orderId}`,
+        {
+          method: 'POST',
+          credentials: 'include',
+        }
+      );
 
-    if (!res.ok) {
+      if (!res.ok) {
+        toast({ title: 'Failed to accept order' });
+        return;
+      }
+
+      // ✅ store active order (important for refresh)
+      localStorage.setItem('activeOrderId', order.orderId);
+
+      // ✅ remove from live orders UI
+      setLiveOrders((prev) =>
+        prev.filter((o) => o.orderId !== order.orderId)
+      );
+
+      // ✅ fetch full active order details
+      await fetchActiveOrder(order.orderId);
+
+      toast({ title: 'Order accepted successfully' });
+
+    } catch {
       toast({ title: 'Failed to accept order' });
+    }
+  };
+  useEffect(() => {
+    if (activeOrder) {
+      setLiveOrders([]);
+    }
+  }, [activeOrder]);
+  const fetchActiveOrder = async (orderId: string) => {
+    if (activeOrder) {
+      toast({ title: "You already have an active order" });
       return;
     }
-
-  } catch {
-    toast({ title: 'Failed to accept order' });
-  }
-};
-  const fetchActiveOrder = async (orderId: string) => {
     try {
       const res = await fetch(
         `http://localhost:9090/customer/orderDetails/deliveryBoy/${orderId}`
@@ -170,6 +192,65 @@ const acceptOrder = async (order: LiveOrder) => {
     }
   };
 
+  const toggleStatus = async () => {
+    if (!user?.id) return;
+
+    setIsUpdatingStatus(true);
+
+    try {
+      // get current location
+      const position = await new Promise<GeolocationPosition>(
+        (resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject);
+        }
+      );
+
+      const latitude = position.coords.latitude;
+      const longitude = position.coords.longitude;
+
+      const newStatus = isOnline ? 'OFFLINE' : 'ONLINE';
+
+      const res = await fetch(
+        `http://localhost:1234/deliver/goLiveOrOffline/${newStatus}/${longitude}/${latitude}`,
+        {
+          method: 'POST',
+          credentials: 'include',
+        }
+      );
+
+      if (!res.ok) {
+        toast({ title: 'Failed to update status' });
+        return;
+      }
+
+      // update UI state
+      setIsOnline(!isOnline);
+
+      // manage websocket connection
+      if (!isOnline) {
+        // going ONLINE → open socket
+        const socket = new WebSocket(
+          `ws://localhost:1234/ws?phone=${user.id}`
+        );
+        socketRef.current = socket;
+      } else {
+        // going OFFLINE → close socket
+        socketRef.current?.close();
+        socketRef.current = null;
+      }
+
+      toast({
+        title: `You are now ${newStatus}`,
+      });
+    } catch (err) {
+      toast({
+        title: 'Location permission required or server error',
+      });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
   /* -------------------- LOAD DASHBOARD -------------------- */
   useEffect(() => {
     loadBasicDashboardData();
@@ -209,7 +290,7 @@ const acceptOrder = async (order: LiveOrder) => {
 
   /* -------------------- WEBSOCKET -------------------- */
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || !isOnline) return;
 
     const socket = new WebSocket(
       `ws://localhost:1234/ws?phone=${user.id}`
@@ -225,22 +306,12 @@ const acceptOrder = async (order: LiveOrder) => {
       setLiveOrders((prev) =>
         prev.some((o) => o.orderId === msg.orderId)
           ? prev
-          : [
-              ...prev,
-              {
-                orderId: msg.orderId,
-                orderNumber: msg.orderId,
-                pickupAddress: 'Pickup location',
-                deliveryAddress: msg.dropLocation,
-                status: 'OPEN',
-                earnings: msg.orderEarnings,
-              },
-            ]
+          : [...prev, { ...msg }]
       );
     };
 
     return () => socket.close();
-  }, [user]);
+  }, [user, isOnline]);
 
   /* -------------------- STATUS COLOR -------------------- */
   const getStatusColor = (status: OrderStatus) => {
@@ -298,7 +369,7 @@ const acceptOrder = async (order: LiveOrder) => {
           </div>
 
           <button
-            onClick={() => {}}
+            onClick={() => { toggleStatus() }}
             className={cn(
               'px-4 py-2 rounded-md text-sm font-medium',
               isOnline
@@ -411,8 +482,8 @@ const acceptOrder = async (order: LiveOrder) => {
                   onChange={(e) =>
                     handleUpdateStatus(
                       e.target.value as
-                        | 'NOT_PICKED'
-                        | 'PICKED'
+                      | 'NOT_PICKED'
+                      | 'PICKED'
                     )
                   }
                   className="mt-1 w-full border rounded-md px-3 py-2"
