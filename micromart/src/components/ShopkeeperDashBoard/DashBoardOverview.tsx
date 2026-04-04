@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Package,
   ShoppingCart,
@@ -22,49 +22,155 @@ interface DashboardStats {
   prev_month_revenue: number
 }
 
-interface RecentOrder {
+interface OrderDTO {
+  order_id: string
   username: string
-  amount: number
-  status: string
+  totalAmount: number
+  deliveryBoyName: string
+  orderStatus: string
 }
 
 interface LowStockProduct {
+  productId: string
+  defaultImageUrl: string
   name: string
-  stock: number
+  brand: string
+  quantity: number
 }
 
 /* -------- Component -------- */
 
+
 export function DashboardOverview() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
-  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([])
   const [loading, setLoading] = useState(true)
+  const [recentOrders, setRecentOrders] = useState<OrderDTO[]>([])
 
-  /* -------- Hardcoded Low Stock Data -------- */
-  const lowStockProducts: LowStockProduct[] = [
-    { name: "Wireless Mouse", stock: 3 },
-    { name: "Bluetooth Speaker", stock: 5 },
-    { name: "USB-C Cable", stock: 2 },
-  ]
+  const socketRef = useRef<WebSocket | null>(null)
+
+  const [lowStockProducts, setLowStockProducts] = useState<LowStockProduct[]>([])
+  const phoneNumber = localStorage.getItem("phoneNumber");
+
+  const [isOnline, setIsOnline] = useState(
+    localStorage.getItem("isOnline") === "true"
+  );
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setIsOnline(localStorage.getItem("isOnline") === "true");
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const sellerId = localStorage.getItem("sellerId");
+
+    const connectSocket = () => {
+      if (
+        socketRef.current &&
+        socketRef.current.readyState === WebSocket.OPEN
+      ) {
+        return;
+      }
+
+      if (!sellerId) {
+        console.error("No sellerId found");
+        return;
+      }
+
+      console.log("Attempting WebSocket connection with sellerId:", sellerId);
+
+      const socket = new WebSocket(
+        `ws://localhost:9090/ws?sellerId=${sellerId}`
+      );
+
+      socketRef.current = socket;
+
+      socket.onopen = () => {
+        console.log("✅ WebSocket connected:", sellerId);
+      };
+
+      socket.onmessage = (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          console.error("Invalid JSON:", event.data);
+          return;
+        }
+
+        console.log("📩 RAW:", msg);
+
+        if (!msg.order_id) return;
+
+        console.log("📩 Parsed Order:", msg);
+
+        // ✅ FIXED LOGIC (single clean update)
+        setRecentOrders((prev) => {
+          const exists = prev.find(o => o.order_id === msg.order_id);
+
+          if (exists) {
+            return prev.map(o =>
+              o.order_id === msg.order_id
+                ? { ...o, orderStatus: msg.orderStatus }
+                : o
+            );
+          }
+
+          return [
+            {
+              order_id: msg.order_id,
+              username: msg.username,
+              totalAmount: msg.totalAmount,
+              deliveryBoyName: msg.deliveryBoyName,
+              orderStatus: msg.orderStatus,
+            },
+            ...prev,
+          ].slice(0, 10);
+        });
+      };
+
+      socket.onclose = () => {
+        console.log("🔴 Socket closed");
+
+        if (localStorage.getItem("isOnline") === "true") {
+          setTimeout(connectSocket, 3000);
+        }
+      };
+
+      socket.onerror = (err) => {
+        console.error("Socket error", err);
+      };
+    };
+
+    if (isOnline) {
+      connectSocket();
+    } else {
+      if (socketRef.current) {
+        socketRef.current.close();
+        socketRef.current = null;
+      }
+    }
+
+    return () => {
+      socketRef.current?.close();
+      socketRef.current = null;
+    };
+
+  }, [isOnline]);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        // Run APIs in parallel (optimized)
-        const [statsResponse, ordersResponse] = await Promise.all([
+        const [statsResponse] = await Promise.all([
           axios.get(
             "http://localhost:9090/seller/getMainSellerDashBoardPageData",
             { withCredentials: true }
           ),
-          axios.get(
-            "http://localhost:9090/seller/getRecentOrders",
-            { withCredentials: true }
-          ),
         ])
 
-
         setStats(statsResponse.data)
-        setRecentOrders(ordersResponse.data)
 
       } catch (err) {
         console.error("Failed to fetch dashboard data", err)
@@ -74,7 +180,28 @@ export function DashboardOverview() {
     }
 
     fetchDashboardData()
+    fetchLowStockProducts()
+    const interval = setInterval(fetchDashboardData, 30000);
+
+    return () => clearInterval(interval);
+
   }, [])
+
+ const fetchLowStockProducts = async () => {
+  if (!phoneNumber) return; // ✅ prevent bad call
+
+  try {
+    const res = await axios.get(
+      `http://localhost:9091/product-shopkeeper/lowStockProducts/${phoneNumber}`,
+      { withCredentials: true }
+    );
+
+    setLowStockProducts(res.data);
+
+  } catch (err) {
+    console.error("Failed to fetch low stock products", err);
+  }
+};
 
   if (loading) {
     return <div className="p-6">Loading dashboard...</div>
@@ -89,15 +216,15 @@ export function DashboardOverview() {
   const revenueChange =
     stats.prev_month_revenue > 0
       ? ((stats.monthly_revenue - stats.prev_month_revenue) /
-          stats.prev_month_revenue) *
-        100
+        stats.prev_month_revenue) *
+      100
       : 0
 
   const orderChange =
     stats.prev_month_orders > 0
       ? ((stats.total_orders - stats.prev_month_orders) /
-          stats.prev_month_orders) *
-        100
+        stats.prev_month_orders) *
+      100
       : 0
 
   const getStatusStyle = (status: string) => {
@@ -162,14 +289,12 @@ export function DashboardOverview() {
             ₹{stats.monthly_revenue.toLocaleString()}
           </div>
           <div
-            className={`flex items-center text-sm mt-1 ${
-              revenueChange >= 0 ? "text-green-600" : "text-red-600"
-            }`}
+            className={`flex items-center text-sm mt-1 ${revenueChange >= 0 ? "text-green-600" : "text-red-600"
+              }`}
           >
             <TrendingUp
-              className={`h-4 w-4 mr-1 ${
-                revenueChange < 0 ? "rotate-180" : ""
-              }`}
+              className={`h-4 w-4 mr-1 ${revenueChange < 0 ? "rotate-180" : ""
+                }`}
             />
             {Math.abs(revenueChange).toFixed(1)}% from last month
           </div>
@@ -185,14 +310,12 @@ export function DashboardOverview() {
             {stats.total_orders}
           </div>
           <div
-            className={`flex items-center text-sm mt-1 ${
-              orderChange >= 0 ? "text-green-600" : "text-red-600"
-            }`}
+            className={`flex items-center text-sm mt-1 ${orderChange >= 0 ? "text-green-600" : "text-red-600"
+              }`}
           >
             <TrendingUp
-              className={`h-4 w-4 mr-1 ${
-                orderChange < 0 ? "rotate-180" : ""
-              }`}
+              className={`h-4 w-4 mr-1 ${orderChange < 0 ? "rotate-180" : ""
+                }`}
             />
             {Math.abs(orderChange).toFixed(1)}% from last month
           </div>
@@ -210,21 +333,43 @@ export function DashboardOverview() {
           </div>
 
           <div className="space-y-3">
-            {lowStockProducts.map((product, index) => (
-              <div
-                key={index}
-                className="flex justify-between items-center border p-3 rounded-lg"
-              >
-                <span className="font-medium">{product.name}</span>
-                <span className="text-sm text-red-600 font-semibold">
-                  {product.stock} left
-                </span>
-              </div>
-            ))}
-          </div>
+  {lowStockProducts.map((product) => (
+    <div
+      key={product.productId}
+      className="flex justify-between items-center border p-3 rounded-lg"
+    >
+      {/* LEFT SIDE */}
+      <div className="flex items-center gap-3">
+        
+        {/* ✅ PRODUCT IMAGE */}
+        <img
+          src={product.defaultImageUrl}
+          alt={product.name}
+          className="w-10 h-10 rounded object-cover border"
+        />
+
+        {/* ✅ NAME + BRAND */}
+        <div>
+          <p className="font-medium">{product.name}</p>
+          <p className="text-xs text-gray-500">{product.brand}</p>
+        </div>
+      </div>
+
+      {/* RIGHT SIDE */}
+      <span
+        className={`text-sm font-semibold ${
+          product.quantity <= 2
+            ? "text-red-700"
+            : "text-red-500"
+        }`}
+      >
+        {product.quantity} left
+      </span>
+    </div>
+  ))}
+</div>
         </div>
 
-        {/* Recent Orders (Vertical Clean List) */}
         <div className="p-6 bg-white rounded-lg shadow">
           <h3 className="font-semibold mb-4">Recent Orders</h3>
 
@@ -233,25 +378,25 @@ export function DashboardOverview() {
               No recent orders found.
             </p>
           ) : (
-            <div className="space-y-3">
-              {recentOrders.map((order, index) => (
+            <div className="space-y-3 max-h-[300px] overflow-y-auto">
+              {recentOrders.map((order) => (
                 <div
-                  key={index}
+                  key={order.order_id}
                   className="flex justify-between items-center border p-3 rounded-lg"
                 >
                   <div>
                     <p className="font-medium">{order.username}</p>
                     <p className="text-sm text-gray-500">
-                      ₹{order.amount.toLocaleString()}
+                      ₹{order.totalAmount.toLocaleString()}
                     </p>
                   </div>
 
                   <span
                     className={`text-xs px-3 py-1 rounded-full ${getStatusStyle(
-                      order.status
+                      order.orderStatus
                     )}`}
                   >
-                    {order.status}
+                    {order.orderStatus}
                   </span>
                 </div>
               ))}

@@ -1,8 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route, NavLink, useParams, useNavigate } from "react-router-dom";
 import Index from "../../pages/shopkeeperDashBoard/dashboard";
 import SellerInfo from "./PersonalInfo";
-import ShopInfo from "../../pages/shopkeeperDashBoard/ShopInfo";
 import Products from "../../pages/shopkeeperDashBoard/Products";
 import Orders from "../../pages/shopkeeperDashBoard/Orders";
 import Analytics from "../../pages/shopkeeperDashBoard/Analytics";
@@ -13,9 +12,45 @@ import AddProductPage from "./ProductAddPage";
 import SaleForm from "./SalesForm";
 
 const DashboardLayout = () => {
+
+  const [isOnline, setIsOnline] = useState(false)
   const { sellerPhoneNumber } = useParams();
   const navigate = useNavigate();
 
+  const toggleOnlineStatus = async () => {
+    const phone = localStorage.getItem("phoneNumber");
+    if (!phone) return;
+
+    const newStatus = !isOnline;
+
+    try {
+      const res = await fetch(
+        `http://localhost:9090/seller/updateStatus/${newStatus ? "ONLINE" : "OFFLINE"}`,
+        {
+          method: "POST",
+          credentials: "include",
+        }
+      );
+
+      if (!res.ok) {
+        console.error("Failed to update status");
+        return;
+      }
+
+      // backend returns sellerId
+      const sellerId = await res.text();
+
+      // store sellerId for websocket use
+      localStorage.setItem("sellerId", sellerId);
+      localStorage.setItem("isOnline", newStatus.toString());
+
+      setIsOnline(newStatus);
+    } catch (err) {
+      console.error("Status update failed", err);
+    }
+  };
+
+  
   useEffect(() => {
     if (!sellerPhoneNumber) {
       navigate("/login");
@@ -61,10 +96,9 @@ const DashboardLayout = () => {
               className={({ isActive }) =>
                 `
                 block rounded-lg px-4 py-2 text-sm transition-all
-                ${
-                  isActive
-                    ? "bg-[#578FCA] font-semibold shadow-sm"
-                    : "text-white/90 hover:bg-[#578FCA]/70"
+                ${isActive
+                  ? "bg-[#578FCA] font-semibold shadow-sm"
+                  : "text-white/90 hover:bg-[#578FCA]/70"
                 }
               `
               }
@@ -87,15 +121,18 @@ const DashboardLayout = () => {
             <button className="p-2 rounded-md hover:bg-[#FADA7A]/40 transition">
               <Bell className="h-5 w-5 text-[#3674B5]" />
             </button>
+            {/* ✅ ADD BUTTON HERE */}
+            <button
+              onClick={toggleOnlineStatus}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all
+      ${isOnline
+                  ? "bg-green-500 text-white hover:bg-green-600"
+                  : "bg-gray-400 text-white hover:bg-gray-500"
+                }`}
+            >
+              {isOnline ? "🟢 Online" : "⚫ Offline"}
+            </button>
 
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-[#FADA7A] flex items-center justify-center text-[#3674B5] font-semibold">
-                J
-              </div>
-              <span className="text-sm font-medium text-[#1E293B]">
-                John Doe
-              </span>
-            </div>
           </div>
         </header>
 
@@ -108,7 +145,7 @@ const DashboardLayout = () => {
               <Route path="products" element={<Products />} />
               <Route path="orders" element={<Orders />} />
               <Route path="sales" element={<SaleForm />} />
-              <Route path="add" element={<AddProductPage/>} />
+              <Route path="add" element={<AddProductPage />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="settings" element={<Settings />} />
               <Route path="products/add" element={<AddProductPage />} />

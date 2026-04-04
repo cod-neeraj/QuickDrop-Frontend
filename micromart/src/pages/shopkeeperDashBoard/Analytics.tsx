@@ -1,40 +1,191 @@
 import { BarChart3, TrendingUp, TrendingDown, DollarSign, Users, Package, ShoppingCart } from "lucide-react"
+import { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer
+} from "recharts"
+
+interface Metric {
+  totalRevenue: number;
+  totalRevenueLastMonth: number;
+  orders: number;
+  ordersLastMonth: number;
+  productSell: number;
+  productSellLastMonth: number;
+}
 
 const Analytics = () => {
-  const metrics = [
+  const [metrics, setMetrics] = useState<Metric | null>(null)
+  const [graphData, setGraphData] = useState<any[]>([])
+  const [orderGraphData, setOrderGraphData] = useState<any[]>([])
+  const [customDate, setCustomDate] = useState("")
+  const [range, setRange] = useState("30d")
+  const [ordercustomDate, setOrderCustomDate] = useState("")
+  const [orderRange, setOrderRange] = useState("30d")
+  const sellerId = localStorage.getItem("sellerId");
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        const res = await fetch(
+          `http://localhost:9090/seller/getAnalytics/${sellerId}`,
+          { credentials: "include" }
+        )
+
+        const data = await res.json()
+        console.log("Analytics data:", data)
+
+        setMetrics(data)
+
+      } catch (err) {
+        console.error(err)
+      }
+    }
+
+    fetchAnalytics()
+  }, [])
+  useEffect(() => {
+    const fetchGraph = async () => {
+      try {
+        let startDate = ""
+        let endDate = new Date().toISOString().split("T")[0]
+
+        const today = new Date()
+
+        if (range === "7d") {
+          const d = new Date()
+          d.setDate(today.getDate() - 7)
+          startDate = d.toISOString().split("T")[0]
+        } else if (range === "30d") {
+          const d = new Date()
+          d.setDate(today.getDate() - 30)
+          startDate = d.toISOString().split("T")[0]
+        }
+        else if (range === "custom" && !customDate) {
+          return;
+        }
+        else if (range === "custom" && customDate) {
+          startDate = customDate
+        }
+        console.log("Fetching graph data with:", { sellerId, startDate, endDate })
+
+        const res = await fetch(
+          `http://localhost:9090/seller/getGraph/${sellerId}/${startDate}/${endDate}`,
+          { credentials: "include" }
+        )
+
+        const data = await res.json()
+
+        console.log("Graph data:", data)
+        const formatData = data.map((item: any) => {
+          const date = new Date(item.label)
+
+          return {
+            ...item,
+            label: date.toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short"
+            })
+          }
+        })
+
+        setGraphData(formatData)
+
+      } catch (err) {
+        console.error(err)
+      }
+    }
+
+    if (sellerId) fetchGraph()
+  }, [range,customDate])
+  useEffect(() => {
+    const fetchGraph = async () => {
+      try {
+        let startDate = ""
+        let endDate = new Date().toISOString().split("T")[0]
+
+        const today = new Date()
+
+        if (orderRange === "7d") {
+          const d = new Date()
+          d.setDate(today.getDate() - 7)
+          startDate = d.toISOString().split("T")[0]
+        } else if (orderRange === "30d") {
+          const d = new Date()
+          d.setDate(today.getDate() - 30)
+          startDate = d.toISOString().split("T")[0]
+        }
+        else if (orderRange === "custom" && !ordercustomDate) {
+          return;
+        }
+        else if (orderRange === "custom" && ordercustomDate) {
+          startDate = ordercustomDate
+        }
+        console.log("Fetching graph data with:", { sellerId, startDate, endDate })
+
+        const res = await fetch(
+          `http://localhost:9090/seller/getOrderGraph/${sellerId}/${startDate}/${endDate}`,
+          { credentials: "include" }
+        )
+
+        const data = await res.json()
+
+        console.log("Graph data:", data)
+        const formatData = data.map((item: any) => {
+          const date = new Date(item.label)
+
+          return {
+            ...item,
+            label: date.toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short"
+            })
+          }
+        })
+
+        setOrderGraphData(formatData)
+
+      } catch (err) {
+        console.error(err)
+      }
+    }
+
+    if (sellerId) fetchGraph()
+  }, [orderRange, ordercustomDate])
+
+
+  const dashboardMetrics = metrics ? [
     {
-      title: "Total Revenue",
-      value: "$24,580",
-      change: "+12.5%",
-      trend: "up",
-      icon: DollarSign,
-      description: "vs last month"
+      title: "Revenue",
+      value: `₹${metrics.totalRevenue}`,
+      change: metrics.totalRevenue - metrics.totalRevenueLastMonth,
+      trend: metrics.totalRevenue >= metrics.totalRevenueLastMonth ? "up" : "down",
+      description: "vs last month",
+      icon: DollarSign
     },
     {
-      title: "Total Orders",
-      value: "1,247",
-      change: "+8.2%",
-      trend: "up",
-      icon: ShoppingCart,
-      description: "vs last month"
-    },
-    {
-      title: "New Customers",
-      value: "89",
-      change: "-2.4%",
-      trend: "down",
-      icon: Users,
-      description: "vs last month"
+      title: "Orders",
+      value: metrics.orders,
+      change: metrics.orders - metrics.ordersLastMonth,
+      trend: metrics.orders >= metrics.ordersLastMonth ? "up" : "down",
+      description: "vs last month",
+      icon: ShoppingCart
     },
     {
       title: "Products Sold",
-      value: "3,456",
-      change: "+15.3%",
-      trend: "up",
-      icon: Package,
-      description: "vs last month"
+      value: metrics.productSell,
+      change: metrics.productSell - metrics.productSellLastMonth,
+      trend: metrics.productSell >= metrics.productSellLastMonth ? "up" : "down",
+      description: "vs last month",
+      icon: Package
     }
-  ]
+  ] : []
+
 
   const topProducts = [
     { name: "Wireless Headphones", sales: 124, revenue: "$9,916" },
@@ -61,7 +212,7 @@ const Analytics = () => {
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {metrics.map((metric, index) => (
+        {dashboardMetrics.map((metric, index) => (
           <div key={index} className="bg-white dark:bg-gray-900 rounded-xl border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex flex-row items-center justify-between pb-2">
               <h3 className="text-sm font-medium text-gray-500">{metric.title}</h3>
@@ -88,27 +239,103 @@ const Analytics = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Revenue Chart */}
         <div className="bg-white dark:bg-gray-900 rounded-xl border p-4 shadow-sm">
-          <h3 className="text-lg font-semibold">Revenue Overview</h3>
-          <p className="text-sm text-gray-500">Monthly revenue for the past 6 months</p>
-          <div className="h-64 mt-4 bg-gradient-to-br from-primary/10 to-secondary/10 rounded-lg flex items-center justify-center">
-            <div className="text-center">
-              <BarChart3 className="h-12 w-12 text-primary mx-auto mb-2" />
-              <p className="text-gray-500">Chart visualization would go here</p>
-              <p className="text-sm text-gray-500">Revenue: $24,580 this month</p>
+          <div className="flex justify-between items-center">
+            <div>
+              <h3 className="text-lg font-semibold">Revenue Overview</h3>
+              <p className="text-sm text-gray-500">Sales trend</p>
             </div>
+
+            {/* 🔥 Filter */}
+            <div className="flex gap-2">
+              <button onClick={() => setRange("7d")} className="px-3 py-1 border rounded">7D</button>
+              <button onClick={() => setRange("30d")} className="px-3 py-1 border rounded">30D</button>
+              <button onClick={() => setRange("custom")} className="px-3 py-1 border rounded">Custom</button>
+            </div>
+          </div>
+          {range === "custom" && (
+            <input
+              type="date"
+              value={customDate}
+              onChange={(e) => setCustomDate(e.target.value)}
+              className="border px-2 py-1 rounded"
+            />
+          )}
+
+          <div className="h-64 mt-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={graphData}>
+                <CartesianGrid strokeDasharray="3 3" />
+
+                <XAxis
+                  dataKey="label"
+                  angle={-30}
+                  textAnchor="end"
+                  height={60}
+                  interval="preserveStartEnd"
+                  tick={{ fontSize: 12 }}
+                />
+
+                <YAxis />
+
+                <Tooltip formatter={(value) => [`₹${value}`, "Revenue"]} />
+
+                <Line
+                  type="monotone"
+                  dataKey="sales"
+                  stroke="#6366f1"
+                  strokeWidth={3}
+                  dot={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
         {/* Orders Chart */}
         <div className="bg-white dark:bg-gray-900 rounded-xl border p-4 shadow-sm">
-          <h3 className="text-lg font-semibold">Order Trends</h3>
-          <p className="text-sm text-gray-500">Daily orders for the past 30 days</p>
-          <div className="h-64 mt-4 bg-gradient-to-br from-secondary/10 to-accent/10 rounded-lg flex items-center justify-center">
-            <div className="text-center">
-              <ShoppingCart className="h-12 w-12 text-secondary mx-auto mb-2" />
-              <p className="text-gray-500">Chart visualization would go here</p>
-              <p className="text-sm text-gray-500">1,247 orders this month</p>
+          <div className="flex justify-between items-center">
+            <div>
+              <h3 className="text-lg font-semibold">Orders Overview</h3>
+              <p className="text-sm text-gray-500">Order trend</p>
             </div>
+
+            {/* 🔥 Filter */}
+            <div className="flex gap-2">
+              <button onClick={() => setOrderRange("7d")} className="px-3 py-1 border rounded">7D</button>
+              <button onClick={() => setOrderRange("30d")} className="px-3 py-1 border rounded">30D</button>
+              <button onClick={() => setOrderRange("custom")} className="px-3 py-1 border rounded">Custom</button>
+            </div>
+          </div>
+          {orderRange === "custom" && (
+            <input
+              type="date"
+              value={ordercustomDate}
+              onChange={(e) => setOrderCustomDate(e.target.value)}
+              className="border px-2 py-1 rounded"
+            />
+          )}
+
+          <div className="h-64 mt-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={orderGraphData}>
+                <CartesianGrid strokeDasharray="3 3" />
+
+                <XAxis
+                  dataKey="label"
+                  angle={-30}
+                  textAnchor="end"
+                  height={60}
+                  interval="preserveStartEnd"
+                  tick={{ fontSize: 12 }}
+                />
+
+                <YAxis />
+
+                <Tooltip formatter={(value) => [value, "Orders"]} />
+
+              <Line dataKey="orders" stroke="#22c55e" strokeWidth={3} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>

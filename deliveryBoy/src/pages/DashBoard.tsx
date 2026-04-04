@@ -6,8 +6,9 @@ import { cn } from '../lib/utils';
 
 /* -------------------- TYPES -------------------- */
 type User = {
-  id: string;
+  deliveryBoyId: string;
   name: string;
+  phoneNumber: string;
   isActive: boolean;
   isOnboarded: boolean;
 };
@@ -29,12 +30,14 @@ type LiveOrder = {
 };
 
 type SellerInfo = {
+  sellerId: string;
   shopName: string;
   name: string;
   street: string;
   city: string;
   state: string;
   orderStatus: string;
+  deliveryBoyStatus: string;
 };
 
 type ActiveOrderApi = {
@@ -71,7 +74,7 @@ const Dashboard = () => {
   const [isOnline, setIsOnline] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [liveOrders, setLiveOrders] = useState<LiveOrder[]>([]);
-  const [activeOrder, setActiveOrder] = useState<LiveOrder | null>(null);
+  const [activeOrder, setActiveOrder] = useState<ActiveOrderApi | null>(null);
 
   const [stats, setStats] = useState({
     activeOrders: 0,
@@ -84,7 +87,6 @@ const Dashboard = () => {
   useEffect(() => {
     const storedOrderId = localStorage.getItem('activeOrderId');
     if (!storedOrderId) return;
-
     fetchActiveOrder(storedOrderId);
   }, []);
 
@@ -92,10 +94,7 @@ const Dashboard = () => {
     try {
       const res = await fetch(
         `http://localhost:1234/deliveryBoy/order/acceptOrder/${order.orderId}`,
-        {
-          method: 'POST',
-          credentials: 'include',
-        }
+        { method: 'POST', credentials: 'include' }
       );
 
       if (!res.ok) {
@@ -103,33 +102,33 @@ const Dashboard = () => {
         return;
       }
 
-      // ✅ store active order (important for refresh)
       localStorage.setItem('activeOrderId', order.orderId);
 
-      // ✅ remove from live orders UI
       setLiveOrders((prev) =>
         prev.filter((o) => o.orderId !== order.orderId)
       );
 
-      // ✅ fetch full active order details
       await fetchActiveOrder(order.orderId);
 
       toast({ title: 'Order accepted successfully' });
-
     } catch {
       toast({ title: 'Failed to accept order' });
     }
   };
+
   useEffect(() => {
     if (activeOrder) {
       setLiveOrders([]);
     }
   }, [activeOrder]);
+
+  /* -------------------- FETCH ACTIVE ORDER -------------------- */
   const fetchActiveOrder = async (orderId: string) => {
-    if (activeOrder) {
-      toast({ title: "You already have an active order" });
-      return;
-    }
+    // if (activeOrder) {
+    //   toast({ title: "You already have an active order" });
+    //   return;
+    // }
+
     try {
       const res = await fetch(
         `http://localhost:9090/customer/orderDetails/deliveryBoy/${orderId}`
@@ -141,18 +140,9 @@ const Dashboard = () => {
       }
 
       const data: ActiveOrderApi = await res.json();
-      const seller = data.sellerInfoList[0];
+      console.log("Fetched active order:", data);
 
-      const pickup = `${seller.shopName}, ${seller.street}, ${seller.city}, ${seller.state}`;
-
-      setActiveOrder({
-        orderId: data.order_id,
-        orderNumber: data.order_id,
-        pickupAddress: pickup,
-        deliveryAddress: data.userAddress,
-        status: mapBackendStatus(seller.orderStatus),
-        earnings: data.totalAmount,
-      });
+      setActiveOrder(data);
 
       setStats((prev) => ({
         ...prev,
@@ -167,38 +157,67 @@ const Dashboard = () => {
     }
   };
 
-  const handleUpdateStatus = async (
-    status: 'NOT_PICKED' | 'PICKED'
+  /* -------------------- SELLER PICK STATUS -------------------- */
+  const updateSellerPickup = async (
+    sellerIndex: number,
+    status: 'PICKED' | 'NOT_PICKED'
   ) => {
+    if (!activeOrder) return;
+    console.log(`Updating seller ${activeOrder.sellerInfoList[sellerIndex].sellerId} to ${status}`);
+
+
+    try {
+      const res = await fetch(
+        `http://localhost:1234/deliver/updateOrderStatus/${status}/${activeOrder.order_id}/${activeOrder.sellerInfoList[sellerIndex].sellerId}`,
+        { method: 'POST', credentials: 'include' }
+      );
+
+
+      if (!res.ok) {
+        toast({ title: 'Failed to update seller' });
+        return;
+      }
+
+      toast({ title: `Seller ${sellerIndex + 1} ${status}` });
+
+      fetchActiveOrder(activeOrder.order_id);
+    } catch {
+      toast({ title: 'Error updating seller status' });
+    }
+  };
+
+  /* -------------------- MARK DELIVERED -------------------- */
+  const markDelivered = async () => {
     if (!activeOrder) return;
 
     try {
       const res = await fetch(
-        `http://localhost:1234/deliver/updateOrderStatus/${status}/${activeOrder.orderId}/9999999999`,
-        {
-          method: 'POST',
-          credentials: 'include',
-        }
+        `http://localhost:1234/deliver/markDelivered/${activeOrder.order_id}`,
+        { method: 'POST', credentials: 'include' }
       );
 
+
       if (!res.ok) {
-        toast({ title: 'Failed to update status' });
+        toast({ title: 'Failed to mark delivered' });
         return;
       }
 
-      toast({ title: `Order marked as ${status}` });
+      toast({ title: 'Order Delivered ✅' });
+
+      localStorage.removeItem('activeOrderId');
+      setActiveOrder(null);
     } catch {
-      toast({ title: 'Server error while updating status' });
+      toast({ title: 'Server error' });
     }
   };
 
+  /* -------------------- TOGGLE ONLINE -------------------- */
   const toggleStatus = async () => {
-    if (!user?.id) return;
+    if (!user?.deliveryBoyId) return;
 
     setIsUpdatingStatus(true);
 
     try {
-      // get current location
       const position = await new Promise<GeolocationPosition>(
         (resolve, reject) => {
           navigator.geolocation.getCurrentPosition(resolve, reject);
@@ -212,10 +231,7 @@ const Dashboard = () => {
 
       const res = await fetch(
         `http://localhost:1234/deliver/goLiveOrOffline/${newStatus}/${longitude}/${latitude}`,
-        {
-          method: 'POST',
-          credentials: 'include',
-        }
+        { method: 'POST', credentials: 'include' }
       );
 
       if (!res.ok) {
@@ -223,29 +239,21 @@ const Dashboard = () => {
         return;
       }
 
-      // update UI state
       setIsOnline(!isOnline);
 
-      // manage websocket connection
       if (!isOnline) {
-        // going ONLINE → open socket
         const socket = new WebSocket(
-          `ws://localhost:1234/ws?phone=${user.id}`
+          `ws://localhost:1234/ws?phone=${user.phoneNumber}`
         );
         socketRef.current = socket;
       } else {
-        // going OFFLINE → close socket
         socketRef.current?.close();
         socketRef.current = null;
       }
 
-      toast({
-        title: `You are now ${newStatus}`,
-      });
-    } catch (err) {
-      toast({
-        title: 'Location permission required or server error',
-      });
+      toast({ title: `You are now ${newStatus}` });
+    } catch {
+      toast({ title: 'Location permission required or server error' });
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -269,7 +277,8 @@ const Dashboard = () => {
       const isFree = !data.activeOrder;
 
       setUser({
-        id: data.phoneNumber,
+        deliveryBoyId: data.deliveryBoyId,
+        phoneNumber: data.phoneNumber,
         name: data.name ?? 'Delivery Partner',
         isActive: isFree,
         isOnboarded: true,
@@ -290,10 +299,10 @@ const Dashboard = () => {
 
   /* -------------------- WEBSOCKET -------------------- */
   useEffect(() => {
-    if (!user?.id || !isOnline) return;
+    if (!user?.deliveryBoyId || !isOnline) return;
 
     const socket = new WebSocket(
-      `ws://localhost:1234/ws?phone=${user.id}`
+      `ws://localhost:1234/ws?phone=${user.phoneNumber}`
     );
 
     socketRef.current = socket;
@@ -301,205 +310,123 @@ const Dashboard = () => {
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);
 
-      if (msg.orderStatus !== 'OPEN') return;
+      // if (msg.orderStatus !== 'OPEN') return;
 
       setLiveOrders((prev) =>
         prev.some((o) => o.orderId === msg.orderId)
           ? prev
           : [...prev, { ...msg }]
       );
+      if (msg.orderStatus === "ASSIGNED") {
+        setLiveOrders((prev) =>
+          prev.filter((o) => o.orderId !== msg.orderId)
+        );
+      }
     };
 
     return () => socket.close();
   }, [user, isOnline]);
 
-  /* -------------------- STATUS COLOR -------------------- */
-  const getStatusColor = (status: OrderStatus) => {
-    switch (status) {
-      case 'accepted':
-        return 'bg-yellow-500 text-white';
-      case 'picked_up':
-        return 'bg-blue-500 text-white';
-      case 'on_the_way':
-        return 'bg-purple-500 text-white';
-      case 'delivered':
-        return 'bg-green-600 text-white';
-      default:
-        return 'bg-gray-300';
-    }
-  };
+  const allPicked =
+    activeOrder?.sellerInfoList.every(
+      (seller) => seller.deliveryBoyStatus === "PICKED"
+    ) ?? false;
 
+  /* -------------------- UI -------------------- */
   if (!user) return null;
-
-  const statCards = [
-    {
-      title: "Today's Earnings",
-      value: `₹${stats.todayEarnings}`,
-      icon: IndianRupee,
-    },
-    {
-      title: 'Active Orders',
-      value: stats.activeOrders,
-      icon: Package,
-    },
-    {
-      title: "Today's Deliveries",
-      value: stats.todayDeliveries,
-      icon: CheckCircle2,
-    },
-    {
-      title: 'This Week',
-      value: `₹${stats.weekEarnings}`,
-      icon: TrendingUp,
-    },
-  ];
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
+
         {/* HEADER */}
         <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold">
-              Welcome back, {user.name.split(' ')[0]} 👋
-            </h1>
-            <p className="text-muted-foreground">
-              Live delivery dashboard
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold">
+            Welcome back, {user.name.split(' ')[0]} 👋
+          </h1>
 
           <button
-            onClick={() => { toggleStatus() }}
+            onClick={toggleStatus}
             className={cn(
-              'px-4 py-2 rounded-md text-sm font-medium',
-              isOnline
-                ? 'bg-red-500 text-white'
-                : 'bg-green-600 text-white'
+              'px-4 py-2 rounded-md',
+              isOnline ? 'bg-red-500' : 'bg-green-600',
+              'text-white'
             )}
           >
             {isOnline ? 'Go Offline' : 'Go Online'}
           </button>
         </div>
 
-        {/* STATS */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {statCards.map((s, i) => (
-            <div key={i} className="border rounded-xl p-6">
-              <p className="text-sm text-muted-foreground">
-                {s.title}
-              </p>
-              <p className="text-2xl font-bold">{s.value}</p>
-            </div>
-          ))}
-        </div>
-
         {/* LIVE ORDERS */}
-        <div className="border rounded-xl p-4">
-          <h2 className="text-lg font-semibold mb-2">
-            Live Order Offers
-          </h2>
+        <div className="border p-4 rounded-xl">
+          <h2 className="font-semibold mb-2">Live Orders</h2>
 
-          {liveOrders.length === 0 && (
-            <p className="text-muted-foreground text-sm">
-              No new orders right now.
-            </p>
-          )}
-
-          {liveOrders.map((order) => (
-            <div
-              key={order.orderId}
-              className="border rounded-lg p-4 mb-3"
-            >
-              <p className="font-semibold">
-                {order.orderNumber}
-              </p>
-              <p className="text-sm">
-                Drop: {order.deliveryAddress}
-              </p>
-              <p className="text-sm font-medium">
-                ₹{order.earnings}
-              </p>
-
-              <button
-                onClick={() => acceptOrder(order)}
-                className="mt-2 px-3 py-1 bg-primary text-white rounded"
-              >
-                Accept Order
-              </button>
+          {liveOrders.map((o) => (
+            <div key={o.orderId} className="border p-3 mb-2 rounded">
+              <p>{o.orderNumber}</p>
+              <p>{o.deliveryAddress}</p>
+              <button onClick={() => acceptOrder(o)}>Accept</button>
             </div>
           ))}
         </div>
 
         {/* ACTIVE ORDER */}
-        <div className="border rounded-xl p-4">
-          <h2 className="text-lg font-semibold mb-2">
-            My Active Order
-          </h2>
+        {activeOrder && (
+          <div className="border p-4 rounded-xl space-y-4">
 
-          {!activeOrder && (
-            <p className="text-muted-foreground text-sm">
-              No active order right now.
-            </p>
-          )}
+            <div className="bg-gray-50 p-3 rounded">
+              <p><strong>PhoneNumber:</strong> {activeOrder.username}</p>
+              <p><strong>Drop:</strong> {activeOrder.userAddress}</p>
+              <p><strong>Amount:</strong> ₹{activeOrder.totalAmount}</p>
+            </div>
 
-          {activeOrder && (
-            <div className="border rounded-lg p-4 space-y-3">
-              <div className="flex justify-between">
-                <p className="font-semibold">
-                  {activeOrder.orderNumber}
+            {activeOrder.sellerInfoList.map((seller, index) => (
+              <div key={index} className="border p-3 rounded space-y-2">
+                <p className="font-semibold">{seller.shopName}</p>
+                <p>{seller.street}, {seller.city}</p>
+
+                <p className="text-sm">
+                  Status:
+                  <span className="font-semibold ml-1">
+                    {seller.orderStatus}
+                  </span>
                 </p>
-                <span
-                  className={cn(
-                    'px-2 py-1 text-xs rounded-full',
-                    getStatusColor(activeOrder.status)
-                  )}
-                >
-                  {activeOrder.status}
-                </span>
-              </div>
 
-              <p className="text-sm">
-                <strong>Pickup:</strong>{' '}
-                {activeOrder.pickupAddress}
-              </p>
-
-              <p className="text-sm">
-                <strong>Drop:</strong>{' '}
-                {activeOrder.deliveryAddress}
-              </p>
-
-              <p className="text-sm font-medium">
-                Amount: ₹{activeOrder.earnings}
-              </p>
-
-              <div className="mt-3">
-                <label className="text-sm font-medium">
-                  Update Pickup Status
-                </label>
-
+                {/* DROPDOWN */}
                 <select
-                  defaultValue=""
+                  value={
+                    seller.deliveryBoyStatus === "PICKED" ? "PICKED" : "NOT_PICKED"
+                  }
                   onChange={(e) =>
-                    handleUpdateStatus(
-                      e.target.value as
-                      | 'NOT_PICKED'
-                      | 'PICKED'
+                    updateSellerPickup(
+                      index,
+                      e.target.value as "PICKED" | "NOT_PICKED"
                     )
                   }
-                  className="mt-1 w-full border rounded-md px-3 py-2"
+                  className="border px-3 py-1 rounded w-full"
                 >
-                  <option value="" disabled>
-                    Select status
-                  </option>
-                  <option value="NOT_PICKED">
-                    Not Picked
-                  </option>
+                  <option value="NOT_PICKED">Not Picked</option>
                   <option value="PICKED">Picked</option>
                 </select>
               </div>
-            </div>
-          )}
-        </div>
+            ))}
+
+            <button
+              onClick={markDelivered}
+              disabled={!allPicked}
+              className={cn(
+                "w-full py-2 rounded text-white",
+                allPicked
+                  ? "bg-green-600"
+                  : "bg-gray-400 cursor-not-allowed"
+              )}
+            >
+              {allPicked ? "Mark Delivered" : "Pick all items first"}
+            </button>
+
+          </div>
+        )}
+
       </div>
     </DashboardLayout>
   );

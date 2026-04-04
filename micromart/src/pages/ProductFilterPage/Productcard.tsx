@@ -27,69 +27,57 @@ export const ProductCard = ({
   return (
     <div
       onClick={() => navigate(`/product/${id}`)}
-      className="group bg-white rounded-2xl border border-gray-200 hover:border-blue-500 
-      shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer flex flex-col"
+      className="group bg-white rounded-2xl border border-gray-100 
+      hover:shadow-lg transition-all duration-300 overflow-hidden cursor-pointer"
     >
       {/* Image */}
-      <div className="relative h-52 bg-gray-100 overflow-hidden">
+      <div className="relative h-48 bg-gray-50 flex items-center justify-center">
         <img
           src={imageUrl}
           alt={name}
-          className="w-full h-full object-cover group-hover:scale-110 transition duration-500"
+          className="h-full object-contain group-hover:scale-105 transition"
         />
 
-        {/* Top badge */}
-        <span className="absolute top-3 left-3 bg-white/90 backdrop-blur px-2 py-1 text-xs rounded-full font-medium shadow">
+        {/* Category */}
+        <span className="absolute top-2 left-2 text-[10px] px-2 py-1 bg-white rounded-full shadow">
           {category}
         </span>
 
-        {/* Stock badge */}
+        {/* Stock */}
         {quantity < 10 && (
-          <span className="absolute top-3 right-3 bg-red-500 text-white text-xs px-2 py-1 rounded-full shadow">
-            Low Stock
+          <span className="absolute top-2 right-2 text-[10px] px-2 py-1 bg-red-500 text-white rounded-full">
+            Low
           </span>
         )}
       </div>
 
       {/* Content */}
-      <div className="p-4 flex flex-col flex-1">
-        {/* Type */}
-        <p className="text-xs uppercase text-blue-600 font-semibold tracking-wide">
-          {type}
-        </p>
+      <div className="p-3 space-y-1">
+        <p className="text-[10px] uppercase text-gray-400">{brand}</p>
 
-        {/* Name */}
-        <h3 className="text-sm font-semibold text-gray-900 line-clamp-2 mt-1">
+        <h3 className="text-sm font-medium text-gray-900 line-clamp-2">
           {name}
         </h3>
 
-        {/* Brand */}
-        <p className="text-xs text-gray-500 mt-1">{brand}</p>
-
         {/* Rating */}
-        <div className="flex items-center gap-1 mt-2">
-          <Star size={14} className="text-yellow-500 fill-yellow-500" />
-          <span className="text-xs font-medium text-gray-800">
+        <div className="flex items-center gap-1">
+          <Star size={12} className="text-yellow-400 fill-yellow-400" />
+          <span className="text-xs text-gray-600">
             {rating.toFixed(1)}
           </span>
         </div>
 
-        {/* Spacer */}
-        <div className="flex-1" />
-
-        {/* Bottom row */}
-        <div className="flex items-center justify-between mt-4">
-          <span className="text-sm font-semibold text-gray-900">
+        {/* Bottom */}
+        <div className="flex items-center justify-between pt-2">
+          <span className="text-base font-semibold text-gray-900">
             ₹999
           </span>
 
           <button
             onClick={(e) => {
               e.stopPropagation();
-              console.log("Add to cart");
             }}
-            className="text-xs px-3 py-1.5 rounded-lg bg-blue-600 text-white 
-            hover:bg-blue-700 transition"
+            className="text-xs px-3 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700"
           >
             Add
           </button>

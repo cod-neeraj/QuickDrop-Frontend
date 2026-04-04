@@ -51,7 +51,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({ filters, onApply }
   };
 
   return (
-    <aside className="w-full lg:w-72 bg-white border rounded-xl p-5 space-y-6 shadow-sm">
+    <aside className="w-full  p-4 space-y-6">
 
       <div className="flex items-center gap-2 border-b pb-3">
         <SlidersHorizontal className="h-5 w-5 text-blue-600" />

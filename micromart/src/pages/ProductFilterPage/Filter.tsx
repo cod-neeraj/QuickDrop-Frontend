@@ -149,10 +149,10 @@ const Index: React.FC = () => {
   /* -------------------- RENDER -------------------- */
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       {/* -------------------- SIDEBAR -------------------- */}
       <div
-        className="fixed top-[72px] left-0 h-[calc(100vh-72px)] overflow-y-auto bg-white border-r"
+        className="fixed top-[72px] left-0 h-[calc(100vh-72px)] overflow-y-auto border-r"
         style={{ width: SIDEBAR_WIDTH }}
       >
         <div className="p-4">
@@ -161,7 +161,7 @@ const Index: React.FC = () => {
       </div>
 
       {/* -------------------- MAIN CONTENT -------------------- */}
-      <div className="pt-8" style={{ marginLeft: SIDEBAR_WIDTH }}>
+      <div className="pt-6  min-h-screen" style={{ marginLeft: SIDEBAR_WIDTH }}>
         <main className="max-w-7xl mx-auto px-6">
           {/* Header */}
           <div className="flex justify-between items-center mb-6">
@@ -198,7 +198,7 @@ const Index: React.FC = () => {
               <div
                 className={
                   viewMode === "grid"
-                    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+                    ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
                     : "flex flex-col gap-4"
                 }
               >
