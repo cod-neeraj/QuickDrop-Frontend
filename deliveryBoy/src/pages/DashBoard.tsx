@@ -17,7 +17,7 @@ type OrderStatus =
   | 'OPEN'
   | 'accepted'
   | 'picked_up'
-  | 'on_the_way'
+  | 'out_for_delivery'
   | 'delivered';
 
 type LiveOrder = {
@@ -57,7 +57,7 @@ const mapBackendStatus = (status: string): OrderStatus => {
     case 'SHIPPED':
       return 'picked_up';
     case 'OUT_FOR_DELIVERY':
-      return 'on_the_way';
+      return 'out_for_delivery';
     case 'DELIVERED':
       return 'delivered';
     default:
@@ -72,6 +72,7 @@ const Dashboard = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [isOnline, setIsOnline] = useState(false);
+  const [isOutForDelivery, setIsOutForDelivery] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [liveOrders, setLiveOrders] = useState<LiveOrder[]>([]);
   const [activeOrder, setActiveOrder] = useState<ActiveOrderApi | null>(null);
@@ -210,6 +211,28 @@ const Dashboard = () => {
       toast({ title: 'Server error' });
     }
   };
+  const outForDelivery = async () => {
+    if (!activeOrder) return;
+
+    try {
+      const res = await fetch(
+        `http://localhost:1234/deliver/outForDelivery/${activeOrder.order_id}`,
+        { method: 'POST', credentials: 'include' }
+      );
+
+      if (!res.ok) {
+        toast({ title: 'Failed to mark Out For Delivery' });
+        return;
+      }
+
+      setIsOutForDelivery(true); // 🔥 important
+      toast({ title: 'Order is now Out For Delivery 🚚' });
+
+    } catch {
+      toast({ title: 'Server error' });
+    }
+  };
+
 
   /* -------------------- TOGGLE ONLINE -------------------- */
   const toggleStatus = async () => {
@@ -309,13 +332,23 @@ const Dashboard = () => {
 
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      console.log("WebSocket message received:", msg);
 
-      // if (msg.orderStatus !== 'OPEN') return;
 
       setLiveOrders((prev) =>
         prev.some((o) => o.orderId === msg.orderId)
           ? prev
-          : [...prev, { ...msg }]
+          : [
+            ...prev,
+            {
+              orderId: msg.orderId,
+              orderNumber: msg.orderId,
+              pickupAddress: "N/A",
+              deliveryAddress: msg.droplocation,
+              status: msg.orderStatus,
+              earnings: msg.orderEarnings,
+            },
+          ]
       );
       if (msg.orderStatus === "ASSIGNED") {
         setLiveOrders((prev) =>
@@ -363,8 +396,8 @@ const Dashboard = () => {
 
           {liveOrders.map((o) => (
             <div key={o.orderId} className="border p-3 mb-2 rounded">
-              <p>{o.orderNumber}</p>
               <p>{o.deliveryAddress}</p>
+              <p>Earnings: ₹{o.earnings}</p>
               <button onClick={() => acceptOrder(o)}>Accept</button>
             </div>
           ))}
@@ -411,17 +444,38 @@ const Dashboard = () => {
               </div>
             ))}
 
+            {/* 🚚 OUT FOR DELIVERY BUTTON */}
             <button
-              onClick={markDelivered}
-              disabled={!allPicked}
+              onClick={outForDelivery}
+              disabled={!allPicked || isOutForDelivery}
               className={cn(
                 "w-full py-2 rounded text-white",
-                allPicked
+                allPicked && !isOutForDelivery
+                  ? "bg-blue-600"
+                  : "bg-gray-400 cursor-not-allowed"
+              )}
+            >
+              {allPicked
+                ? isOutForDelivery
+                  ? "Out for Delivery Started"
+                  : "Start Out For Delivery"
+                : "Pick all items first"}
+            </button>
+
+            {/* ✅ MARK DELIVERED BUTTON */}
+            <button
+              onClick={markDelivered}
+              disabled={!isOutForDelivery}
+              className={cn(
+                "w-full py-2 rounded text-white",
+                isOutForDelivery
                   ? "bg-green-600"
                   : "bg-gray-400 cursor-not-allowed"
               )}
             >
-              {allPicked ? "Mark Delivered" : "Pick all items first"}
+              {isOutForDelivery
+                ? "Mark Delivered"
+                : "Start delivery first"}
             </button>
 
           </div>

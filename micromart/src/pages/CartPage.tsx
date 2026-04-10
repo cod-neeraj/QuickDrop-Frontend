@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 
 interface CartProductDetails {
   productId: string;
+  variantId: string;
   name: string;
   type: string;
   brand: string;

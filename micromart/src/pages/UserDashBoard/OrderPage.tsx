@@ -128,6 +128,33 @@ const OrderPage = () => {
 
     fetchOrder();
   }, [orderId]);
+useEffect(() => {
+  console.log("Connecting SSE...");
+
+  const eventSource = new EventSource(
+    `http://localhost:9090/seller/order/stream/${orderId}`,
+  );
+
+  eventSource.onopen = () => {
+    console.log("SSE CONNECTED");
+  };
+
+  eventSource.onmessage = (event) => {
+    console.log("SSE DATA:", event.data);
+  };
+
+    eventSource.addEventListener("order-update", (event) => {
+    console.log("INIT DATA:", event.data);
+  });
+  eventSource.onerror = (err) => {
+    console.error("SSE ERROR:", err);
+  };
+
+  return () => {
+    console.log("Closing SSE");
+    eventSource.close();
+  };
+}, [orderId]);
 
   const timeline = useMemo(() => {
     if (!order) return [];

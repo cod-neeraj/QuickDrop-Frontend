@@ -95,6 +95,7 @@ const ProductInfo: React.FC<ProductInfoProps> = ({
 
       cartProductDetailsList: {
         productId: product.id,
+        variantId: selectedVariant.variant_id,
         name: product.name,
         type: product.type,
         brand: product.brand,

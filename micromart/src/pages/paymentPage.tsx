@@ -8,6 +8,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 
 interface CartProductDetails {
   productId: string;
+  variantId: string;
   name: string;
   type: string;
   brand: string;
@@ -68,6 +69,7 @@ const PaymentPage = () => {
       setLoading(false);
       return;
     }
+    console.log("Received cart from previous page:", selectedCart[0].productDetails[0].variantId);
     setCart(selectedCart);
     setLoading(false);
   }, [selectedCart]);
@@ -103,15 +105,18 @@ const PaymentPage = () => {
   /* -------------------- UPDATE QUANTITY (DELTA) -------------------- */
   const handleUpdateQuantity = async (productId: string, delta: number) => {
     try {
-      await axios.put(
+      console.log("Updating quantity for", productId, "by", delta);
+      const res = await axios.put(
         `http://localhost:9091/product/updateQuantity/${productId}/${delta}`
       );
+      if (res.status !== 200) throw new Error("Failed to update quantity"); 
 
+      
       setCart((prev) =>
         prev.map((seller) => ({
           ...seller,
           productDetails: seller.productDetails.map((p) =>
-            p.productId === productId
+            p.variantId === productId
               ? { ...p, quantity: p.quantity - delta }
               : p
           ),
@@ -306,11 +311,11 @@ const PaymentPage = () => {
                     quantity={product.quantity}
                     defaultImage={product.defaultImage}
                     onIncrease={() =>
-                      handleUpdateQuantity(product.productId, -1)
+                      handleUpdateQuantity(product.variantId, -1)
                     }
                     onDecrease={() =>
                       product.quantity > 1 &&
-                      handleUpdateQuantity(product.productId, +1)
+                      handleUpdateQuantity(product.variantId, +1)
                     }
                     onRemove={() => handleRemove(product.productId)}
                   />

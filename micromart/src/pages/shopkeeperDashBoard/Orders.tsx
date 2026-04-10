@@ -175,7 +175,6 @@ useEffect(() => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {[
           { label: "Processing", count: statusCounts.placed, icon: Clock, color: "text-yellow-600" },
-          { label: "Rejected", count: statusCounts.shipped, icon: Truck, color: "text-purple-600" },
           { label: "Packed", count: statusCounts.delivered, icon: CheckCircle, color: "text-green-600" },
           { label: "Shipped", count: statusCounts.shipped, icon: CheckCircle, color: "text-blue-600" }
         ].map((s) => (
@@ -266,7 +265,6 @@ useEffect(() => {
               >
                 <option value="PROCESSING">PROCESSING</option>
                 <option value="ACCEPTED">ACCEPTED</option>
-                <option value="REJECTED">REJECTED</option>
                 <option value="PACKED">PACKED</option>
                 <option value="SHIPPED">SHIPPED</option>
               </select>

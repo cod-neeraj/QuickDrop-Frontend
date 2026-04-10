@@ -1,11 +1,8 @@
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import heroBanner from "../../assets/download.jpg";
-import ProductSection from "./ProductSection";
-import SellerSection from "./SellerSection";
 import noSalesIllustration from "../../assets/no-productFound.png";
-import EmptyStateNoProducts from "./noProductsNearYou";
-import EmptyStateNoSeller from "./noSellerNearYou";
+import ProductSection from "./ProductSection";
 
 interface Sale {
   imageUrl?: string;
@@ -17,27 +14,9 @@ interface Sale {
  endDate?: string | null;
 }
 
-interface RecommendedProduct {
-  productId: number;
-  name: string;
-  type: string;
-  brand: string;
-  defaultImageUrl: string;
-}
-
-interface BestSeller {
-  sellerId: string;
-  name: string;
-  shopName: string;
-  street: string;
-  city: string;
-  imageUrls: string[];
-}
 
 const HeroSlider = () => {
   const [slides, setSlides] = useState<Sale[]>([]);
-  const [recommendedProducts, setRecommendedProducts] = useState<RecommendedProduct[]>([]);
-  const [bestSellerProducts, setBestSellerProducts] = useState<BestSeller[]>([]);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [hoveredSlide, setHoveredSlide] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,39 +72,8 @@ const HeroSlider = () => {
     };
 
 
-    const fetchBestSellers = async () => {
-      try {
-        const loc = getLocation();
-        if (!loc?.lat || !loc?.lon) return;
-
-        const res = await fetch(
-          `http://localhost:9090/seller/bestSeller/${loc.lon}/${loc.lat}`
-        );
-        const data = await res.json();
-        setBestSellerProducts(data.list2 ?? []);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-
-    const fetchBestProducts = async () => {
-      try {
-        const loc = getLocation();
-        if (!loc?.lat || !loc?.lon) return;
-
-        const res = await fetch(
-          `http://localhost:9091/product/bestProuct/${loc.lon}/${loc.lat}`
-        );
-        const data = await res.json();
-        setRecommendedProducts(data.list2 ?? []);
-      } catch (err) {
-        console.error(err);
-      }
-    };
 
     fetchSales();
-    fetchBestSellers();
-    fetchBestProducts();
   }, []);
 
   useEffect(() => {
@@ -255,14 +203,7 @@ const HeroSlider = () => {
           )}
         </div>
       </div>
-
-      {/* EMPTY STATES */}
-      {recommendedProducts.length === 0 && <EmptyStateNoProducts />}
-      {bestSellerProducts.length === 0 && <EmptyStateNoSeller />}
-
-      {/* SECTIONS */}
-      <ProductSection products={recommendedProducts} />
-      <SellerSection sellers={bestSellerProducts} />
+      { <ProductSection />}
     </div>
   );
 };
